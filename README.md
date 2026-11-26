@@ -6,23 +6,23 @@ Herramienta en Python para extraer, limpiar y jerarquizar notas de estudio a par
 
 ## 🎨 Código de Colores y Jerarquía de Estudio
 
-Para mantener la toma de apuntes simple y ágil, el sistema utiliza **2 colores principales + subrayado**:
+El sistema utiliza un esquema de **4 colores de resaltado** bien diferenciados:
 
-| Formato Visual en Google Docs | Nivel en Markdown | Significado / Uso |
-| :--- | :--- | :--- |
-| **Resaltado Naranja + Negrita** | `### 🔴 [CONCEPTO MUY IMPORTANTE]` | Concepto principal / Definición clave |
-| **Resaltado Naranja (sin negrita)** | `- 🟠 [Concepto / Explicación]:` | Explicación o contenido complementario del concepto |
-| **Resaltado Morado / Violeta** | `  - 🟣 [Concepto relacionado]:` | Conceptos o ramas asociadas al tema |
-| **Texto Subrayado (*underline*)** | `  - ✏️ [Detalle]:` | Precisiones, datos de examen o detalles puntuales |
+| Color en Google Docs | Código HEX | Nivel en Markdown | Significado / Uso |
+| :--- | :--- | :--- | :--- |
+| **Morado medio** | `#8E7CC3` | `## 📌 [TÍTULO]` | Título dentro de la unidad o tema principal |
+| **Naranja** | `#FF9900` | `### 🔴 [CONCEPTO IMPORTANTE]` | Concepto principal o definición clave |
+| **Morado claro / Lavanda** | `#B4A7D6` | `- 🟣 [Información Relacionada]:` | Explicaciones y conceptos vinculados |
+| **Amarillo claro** | `#FFF2CC` | `  - 🟡 [Información Adicional]:` | Ejemplos, detalles y notas complementarias |
 
-> **Nota:** Cualquier texto que no tenga resaltado ni subrayado es descartado automáticamente.
+> **Nota:** Cualquier texto que no tenga uno de estos cuatro colores de resaltado es descartado automáticamente.
 
 ---
 
 ## 📁 Estructura del Proyecto
 
 ```text
-ExtractorApuntes/
+extractor-apuntes/
 ├── input/                 <- Coloca aquí tus PDFs exportados de Google Docs
 │   └── .gitkeep
 ├── output/                <- Aquí se guardan los archivos Markdown filtrados
@@ -78,20 +78,20 @@ python extraer_apuntes.py input/apuntes.pdf --calibrate
 Una vez generado tu archivo en `output/`, súbelo como fuente a NotebookLM y utiliza el siguiente prompt:
 
 ```markdown
-He subido mis apuntes de estudio filtrados y jerarquizados visualmente. Utiliza ÚNICAMENTE la información de esta fuente para generar:
+He subido mis apuntes de estudio filtrados y jerarquizados por colores. Utiliza ÚNICAMENTE la información de esta fuente para generar:
 
 1. MAPA CONCEPTUAL Y ESTRUCTURA:
-   - Nodos principales: Únicamente los "🔴 [CONCEPTO MUY IMPORTANTE]".
-   - Ramas asociadas: Los "🟣 [Concepto relacionado]".
-   - Explicaciones y desarrollo: Los "🟠 [Concepto / Explicación]".
-   - Precisiones técnicas: Los "✏️ [Detalle]".
+   - Unidades temáticas: Los "📌 [TÍTULO]".
+   - Conceptos clave: Los "🔴 [CONCEPTO IMPORTANTE]".
+   - Explicaciones y desarrollo: La "🟣 [Información Relacionada]".
+   - Detalles y complementos: La "🟡 [Información Adicional]".
 
 2. GUÍA DE ESTUDIO INTENSIVA:
-   - Sintetiza cada tema priorizando los conceptos clave (🔴 y 🟣).
-   - Destaca los detalles subrayados (✏️) como puntos críticos para exámenes.
+   - Sintetiza cada tema (📌) estructurando primero los conceptos clave (🔴).
+   - Integra las explicaciones asociadas (🟣) y añade las notas adicionales (🟡) como puntos de repaso o examen.
 
 3. QUIZ DE AUTOEVALUACIÓN (10 preguntas con respuestas justificadas al final):
-   - 6 preguntas sobre conceptos muy importantes (🔴).
-   - 3 preguntas sobre conceptos relacionados (🟣).
-   - 1 pregunta sobre detalles técnicos subrayados (✏️).
+   - 5 preguntas sobre conceptos muy importantes (🔴).
+   - 3 preguntas sobre información relacionada (🟣).
+   - 2 preguntas sobre datos adicionales o precisiones (🟡).
 ```
