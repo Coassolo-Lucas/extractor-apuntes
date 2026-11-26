@@ -4,14 +4,15 @@
 ================================================================================
 Extractor y Jerarquizador de Apuntes para NotebookLM
 ================================================================================
-Flujo simplificado de 2 colores principales + subrayado:
-  1. 🔴 Naranja (Conceptos muy importantes):
-     - Con negrita: Se jerarquiza como título principal (### 🔴 [CONCEPTO MUY IMPORTANTE]).
-     - Sin negrita: Texto complementario del concepto (- 🟠 [Concepto / Explicación]).
-  2. 🟣 Morado / Violeta (Conceptos relacionados):
-     - Conceptos asociados al tema principal (- 🟣 [Concepto relacionado]).
-  3. ✏️ Subrayado (Detalles y precisiones):
-     - Texto con subrayado (  - ✏️ [Detalle clave]).
+Esquema de 4 colores de resaltado:
+  1. 📌 Título (#8E7CC3 - Morado medio):
+     - Encabezado de tema / unidad (## 📌 [TÍTULO] ...)
+  2. 🔴 Concepto Importante (#FF9900 - Naranja):
+     - Concepto o definición clave (### 🔴 [CONCEPTO IMPORTANTE] ...)
+  3. 🟣 Información Relacionada (#B4A7D6 - Morado claro / Lavanda):
+     - Conceptos o explicaciones asociadas (- 🟣 [Información Relacionada]: ...)
+  4. 🟡 Información Adicional (#FFF2CC - Amarillo claro):
+     - Datos complementarios, ejemplos o notas (  - 🟡 [Información Adicional]: ...)
 
 Carpetas por defecto:
   - input/  -> Coloca aquí tus PDFs exportados desde Google Docs.
@@ -23,7 +24,7 @@ import os
 import sys
 import re
 import argparse
-import colorsys
+import math
 
 try:
     import pymupdf  # PyMuPDF
@@ -38,9 +39,33 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 INPUT_DIR = os.path.join(BASE_DIR, "input")
 OUTPUT_DIR = os.path.join(BASE_DIR, "output")
 
-# Paletas de Google Docs reconocidas
-ORANGE_HEXES = ["#FF9900", "#FF8A00", "#F9CB9C", "#FCE5CD", "#FFB066"]
-PURPLE_HEXES = ["#9900FF", "#674EA7", "#8E7CC3", "#B4A7D6", "#D9D2E9", "#C27BA0", "#D5A6BD"]
+# Configuración de los 4 colores de estudio (HEX -> Definición)
+STUDY_COLORS = {
+    "#8E7CC3": {
+        "level": 1,
+        "name": "Título",
+        "tag": "📌 [TÍTULO]",
+        "rgb": (142, 124, 195)
+    },
+    "#FF9900": {
+        "level": 2,
+        "name": "Concepto Importante",
+        "tag": "🔴 [CONCEPTO IMPORTANTE]",
+        "rgb": (255, 153, 0)
+    },
+    "#B4A7D6": {
+        "level": 3,
+        "name": "Información Relacionada",
+        "tag": "🟣 [Información Relacionada]",
+        "rgb": (180, 167, 214)
+    },
+    "#FFF2CC": {
+        "level": 4,
+        "name": "Información Adicional",
+        "tag": "🟡 [Información Adicional]",
+        "rgb": (255, 242, 204)
+    }
+}
 
 
 def rgb_to_hex(rgb):
@@ -49,51 +74,46 @@ def rgb_to_hex(rgb):
     return f"#{r:02X}{g:02X}{b:02X}"
 
 
-def classify_color(rgb, custom_orange_hex=None, custom_purple_hex=None):
+def color_distance(rgb1, rgb2):
+    """Calcula la distancia euclidiana entre dos colores RGB (0-255)."""
+    return math.sqrt(sum((c1 - c2) ** 2 for c1, c2 in zip(rgb1, rgb2)))
+
+
+def classify_color(rgb, tolerance=18.0):
     """
-    Clasifica un color RGB en:
-      - 'orange': Naranja (Concepto muy importante)
-      - 'purple': Morado (Concepto relacionado)
-      - 'other': Otros colores complementarios
+    Clasifica un color RGB (0.0 - 1.0) comparándolo con los 4 colores de estudio.
+    Retorna la configuración del color si coincide (directo o por tolerancia), o None.
     """
     hex_str = rgb_to_hex(rgb).upper()
 
-    if custom_orange_hex and hex_str == custom_orange_hex.upper():
-        return 'orange'
-    if custom_purple_hex and hex_str == custom_purple_hex.upper():
-        return 'purple'
+    # 1. Coincidencia exacta por HEX
+    if hex_str in STUDY_COLORS:
+        return STUDY_COLORS[hex_str]
 
-    if hex_str in [h.upper() for h in ORANGE_HEXES]:
-        return 'orange'
-    if hex_str in [h.upper() for h in PURPLE_HEXES]:
-        return 'purple'
+    # 2. Coincidencia por proximidad RGB (para variaciones mínimas de redondeo en PDFs)
+    current_rgb255 = tuple(int(round(c * 255)) for c in rgb[:3])
+    best_match = None
+    min_dist = float('inf')
 
-    r, g, b = rgb[:3]
-    h, s, v = colorsys.rgb_to_hsv(r, g, b)
-    h_deg = h * 360.0
+    for target_hex, conf in STUDY_COLORS.items():
+        dist = color_distance(current_rgb255, conf['rgb'])
+        if dist < min_dist and dist <= tolerance:
+            min_dist = dist
+            best_match = conf
 
-    # Naranja: tono entre 10° y 48°
-    if 10.0 <= h_deg <= 48.0 and s >= 0.20:
-        return 'orange'
-
-    # Morado / Violeta: tono entre 250° y 325°
-    if 250.0 <= h_deg <= 325.0 and s >= 0.15:
-        return 'purple'
-
-    return 'other'
+    return best_match
 
 
 def get_page_markings(page):
     """
-    Extrae anotaciones estándar y dibujos vectoriales (rectángulos y líneas de Google Docs).
+    Extrae anotaciones estándar de resaltado y rectángulos vectoriales de Google Docs.
     """
     highlights = []
-    underlines = []
 
-    # 1. Anotaciones formales de PDF
+    # 1. Anotaciones formales de PDF (Highlight)
     for a in page.annots():
         atype = a.type[1]
-        if atype not in ('Highlight', 'Underline'):
+        if atype != 'Highlight':
             continue
         c = a.colors.get('stroke') or a.colors.get('fill') or [0, 0, 0]
         color = tuple(float(v) for v in c[:3])
@@ -104,16 +124,13 @@ def get_page_markings(page):
         else:
             quads.append(a.rect)
 
-        if atype == 'Highlight':
-            for q in quads:
-                highlights.append({'rect': q, 'color': color, 'source': 'annot'})
-        elif atype == 'Underline':
-            for q in quads:
-                underlines.append({'rect': q, 'source': 'annot'})
+        for q in quads:
+            highlights.append({'rect': q, 'color': color, 'source': 'annot'})
 
-    # 2. Dibujos vectoriales directos de Google Docs
+    # 2. Dibujos vectoriales directos de Google Docs (rectángulos con fondo de color)
     for d in page.get_drawings():
         rect = pymupdf.Rect(d['rect'])
+        # Filtrar fondos completos de página o bordes
         if rect.width > page.rect.width * 0.9 and rect.height > page.rect.height * 0.9:
             continue
 
@@ -125,15 +142,11 @@ def get_page_markings(page):
                 'source': 'drawing'
             })
 
-        if rect.height <= 2.5 and rect.width >= 5:
-            text_rect = pymupdf.Rect(rect.x0, rect.y0 - 13, rect.x1, rect.y1 + 2)
-            underlines.append({'rect': text_rect, 'source': 'drawing'})
-
-    return highlights, underlines
+    return highlights
 
 
 def calibrate_document(pdf_path, start_page=1, end_page=None):
-    """Inspecciona y muestra en consola los colores detectados."""
+    """Inspecciona y muestra en consola los colores de resaltado detectados."""
     if not os.path.exists(pdf_path):
         print(f"\n❌ Error: No se encontró el archivo '{pdf_path}'")
         return
@@ -143,18 +156,16 @@ def calibrate_document(pdf_path, start_page=1, end_page=None):
     start_idx = max(0, start_page - 1)
     end_idx = min(total_pages, end_page) if end_page else total_pages
 
-    print("\n" + "=" * 78)
+    print("\n" + "=" * 80)
     print(f"🔍 CALIBRACIÓN DE COLORES: '{os.path.basename(pdf_path)}'")
     print(f"   Páginas analizadas: {start_idx + 1} a {end_idx} (Total: {total_pages})")
-    print("=" * 78)
+    print("=" * 80)
 
     stats = {}
-    total_underlines = 0
 
     for pno in range(start_idx, end_idx):
         page = doc[pno]
-        hl_list, ul_list = get_page_markings(page)
-        total_underlines += len(ul_list)
+        hl_list = get_page_markings(page)
 
         for h in hl_list:
             rgb = h['color']
@@ -163,31 +174,26 @@ def calibrate_document(pdf_path, start_page=1, end_page=None):
             key = (h['source'], hex_c, rgb255)
             stats[key] = stats.get(key, 0) + 1
 
-    print("\n{:<10} {:<10} {:<18} {:<12} {:<24}".format(
-        "Origen", "HEX", "RGB (0-255)", "Ocurrencias", "Clasificación estimada"
+    print("\n{:<10} {:<10} {:<18} {:<12} {:<30}".format(
+        "Origen", "HEX", "RGB (0-255)", "Ocurrencias", "Clasificación"
     ))
-    print("-" * 78)
+    print("-" * 80)
 
     for (src, hex_c, rgb255), count in sorted(stats.items(), key=lambda x: -x[1]):
         rgb_float = tuple(c / 255.0 for c in rgb255)
-        c_type = classify_color(rgb_float)
-        if c_type == 'orange':
-            clasif = "🔴 Naranja (Muy importante)"
-        elif c_type == 'purple':
-            clasif = "🟣 Morado (Relacionado)"
+        conf = classify_color(rgb_float)
+        if conf:
+            clasif = f"{conf['tag']} (Nivel {conf['level']})"
         else:
-            clasif = "🔵 Complementario"
+            clasif = "Ignorado (no configurado)"
 
-        print("{:<10} {:<10} {:<18} {:<12} {:<24}".format(src, hex_c, str(rgb255), count, clasif))
+        print("{:<10} {:<10} {:<18} {:<12} {:<30}".format(src, hex_c, str(rgb255), count, clasif))
 
-    if total_underlines > 0:
-        print("{:<10} {:<10} {:<18} {:<12} {:<24}".format("subrayado", "---", "(trazos negros)", total_underlines, "✏️ Detalle subrayado"))
-
-    print("-" * 78 + "\n")
+    print("-" * 80 + "\n")
 
 
-def extract_study_notes(pdf_path, output_md, start_page=1, end_page=None, custom_orange=None, custom_purple=None):
-    """Procesa el PDF y escribe el resumen estructurado en Markdown."""
+def extract_study_notes(pdf_path, output_md, start_page=1, end_page=None):
+    """Procesa el PDF y escribe el resumen estructurado en Markdown según los 4 colores."""
     if not os.path.exists(pdf_path):
         print(f"\n❌ No se encontró el archivo: '{pdf_path}'")
         return False
@@ -209,23 +215,9 @@ def extract_study_notes(pdf_path, output_md, start_page=1, end_page=None, custom
 
     for pno in range(start_idx, end_idx):
         page = doc[pno]
-        highlights, underlines = get_page_markings(page)
-        if not highlights and not underlines:
+        highlights = get_page_markings(page)
+        if not highlights:
             continue
-
-        spans = []
-        page_dict = page.get_text("dict")
-        for block in page_dict.get("blocks", []):
-            for line in block.get("lines", []):
-                for span in line.get("spans", []):
-                    font_lower = span.get("font", "").lower()
-                    flags = span.get("flags", 0)
-                    is_bold = bool(flags & 16) or ("bold" in font_lower) or ("black" in font_lower)
-                    spans.append({
-                        'rect': pymupdf.Rect(span['bbox']),
-                        'bold': is_bold,
-                        'text': span.get('text', '')
-                    })
 
         words = page.get_text("words")
         page_classified_words = []
@@ -237,55 +229,29 @@ def extract_study_notes(pdf_path, output_md, start_page=1, end_page=None, custom
             if not w_text:
                 continue
 
-            # Subrayado: Nivel 4
-            is_underlined = False
-            for u in underlines:
-                if u['rect'].contains(center) or (not (w_rect & u['rect']).is_empty and (w_rect & u['rect']).width > w_rect.width * 0.35):
-                    is_underlined = True
-                    break
-
-            # Resaltado
-            hl_color = None
+            # Buscar si la palabra se encuentra dentro de un resaltado
+            matched_color = None
             for h in highlights:
                 if h['rect'].contains(center) or (not (w_rect & h['rect']).is_empty and (w_rect & h['rect']).width > w_rect.width * 0.35):
-                    hl_color = h['color']
+                    matched_color = h['color']
                     break
 
-            if not is_underlined and not hl_color:
+            if not matched_color:
                 continue
 
-            # Negrita
-            is_bold = False
-            for s in spans:
-                if s['rect'].contains(center) or (not (w_rect & s['rect']).is_empty and (w_rect & s['rect']).width > w_rect.width * 0.35):
-                    is_bold = s['bold']
-                    break
-
-            # Jerarquía simplificada:
-            if is_underlined:
-                level = 4  # ✏️ Detalle
-            elif hl_color:
-                ctype = classify_color(hl_color, custom_orange, custom_purple)
-                if ctype == 'orange':
-                    # Si tiene negrita es Concepto Muy Importante (Nivel 1)
-                    # Si no tiene negrita sigue siendo parte del concepto (Nivel 2)
-                    level = 1 if is_bold else 2
-                elif ctype == 'purple':
-                    level = 3  # 🟣 Concepto relacionado
-                else:
-                    level = 5  # Otros complementarios
-            else:
+            conf = classify_color(matched_color)
+            if not conf:
                 continue
 
             page_classified_words.append({
                 'text': w_text,
-                'level': level,
+                'level': conf['level'],
                 'page': pno + 1,
                 'y': w[1],
                 'x': w[0]
             })
 
-        # Agrupar palabras contiguas con mismo nivel
+        # Agrupar palabras contiguas que tengan el mismo nivel
         cur_group = None
         for pw in page_classified_words:
             if cur_group is None:
@@ -299,12 +265,12 @@ def extract_study_notes(pdf_path, output_md, start_page=1, end_page=None, custom
             raw_items.append(cur_group)
 
     if not raw_items:
-        print("\n⚠️ No se encontraron fragmentos marcados.")
+        print("\n⚠️ No se encontraron fragmentos con los colores configurados.")
         return False
 
     raw_items.sort(key=lambda it: (it['page'], round(it['y0'] / 4) * 4, it['x0']))
 
-    # Limpieza de cohesión de texto
+    # Limpieza de cohesión de texto (guiones de salto de línea y espacios)
     cleaned_items = []
     for it in raw_items:
         txt = it['text'].strip()
@@ -321,15 +287,14 @@ def extract_study_notes(pdf_path, output_md, start_page=1, end_page=None, custom
     # Construir Markdown optimizado para NotebookLM
     lines = [
         f"# Resumen de Apuntes: {os.path.basename(pdf_path)}",
-        "> *Documento filtrado para NotebookLM.*",
-        "> *Naranja en negrita = Conceptos muy importantes | Naranja = Explicación | Morado = Conceptos relacionados | Subrayado = Detalles*",
+        "> *Documento estructurado por colores para NotebookLM.*",
+        "> *📌 #8E7CC3 = Título | 🔴 #FF9900 = Concepto Importante | 🟣 #B4A7D6 = Información Relacionada | 🟡 #FFF2CC = Información Adicional*",
         "",
         "---",
         ""
     ]
 
-    has_level_1 = False
-    counts = {1: 0, 2: 0, 3: 0, 4: 0, 5: 0}
+    counts = {1: 0, 2: 0, 3: 0, 4: 0}
 
     for it in cleaned_items:
         lvl = it['level']
@@ -337,39 +302,34 @@ def extract_study_notes(pdf_path, output_md, start_page=1, end_page=None, custom
         if not txt:
             continue
 
-        counts[lvl] += 1
+        counts[lvl] = counts.get(lvl, 0) + 1
 
         if lvl == 1:
-            has_level_1 = True
+            # Título dentro de la unidad
             lines.append("")
-            lines.append(f"### 🔴 [CONCEPTO MUY IMPORTANTE] {txt}")
+            lines.append(f"## 📌 [TÍTULO] {txt}")
             lines.append("")
         elif lvl == 2:
-            # Explicación del concepto en naranja (sin negrita)
-            lines.append(f"- 🟠 [Concepto / Explicación]: {txt}")
+            # Concepto importante
+            lines.append("")
+            lines.append(f"### 🔴 [CONCEPTO IMPORTANTE] {txt}")
+            lines.append("")
         elif lvl == 3:
-            # Morado: Concepto relacionado
-            indent = "  " if has_level_1 else ""
-            lines.append(f"{indent}- 🟣 [Concepto relacionado]: {txt}")
+            # Información relacionada
+            lines.append(f"- 🟣 [Información Relacionada]: {txt}")
         elif lvl == 4:
-            # Subrayado: Detalle clave
-            indent = "  " if has_level_1 else ""
-            lines.append(f"{indent}- ✏️ [Detalle]: {txt}")
-        elif lvl == 5:
-            indent = "  " if has_level_1 else ""
-            lines.append(f"{indent}- 🔵 [Info complementaria]: {txt}")
+            # Información adicional o secundaria
+            lines.append(f"  - 🟡 [Información Adicional]: {txt}")
 
     content = "\n".join(lines)
     with open(output_md, 'w', encoding='utf-8') as f:
         f.write(content)
 
     print("\n✅ Resumen generado exitosamente:")
-    print(f"   - 🔴 Conceptos muy importantes (Naranja + Negrita): {counts[1]}")
-    print(f"   - 🟠 Explicación / Texto en naranja:                {counts[2]}")
-    print(f"   - 🟣 Conceptos relacionados (Morado):               {counts[3]}")
-    print(f"   - ✏️ Detalles subrayados:                           {counts[4]}")
-    if counts[5] > 0:
-        print(f"   - 🔵 Otros colores complementarios:                 {counts[5]}")
+    print(f"   - 📌 Títulos (Nivel 1):                 {counts[1]}")
+    print(f"   - 🔴 Conceptos Importantes (Nivel 2):   {counts[2]}")
+    print(f"   - 🟣 Información Relacionada (Nivel 3): {counts[3]}")
+    print(f"   - 🟡 Información Adicional (Nivel 4):   {counts[4]}")
     print(f"   - 📁 Guardado en: {os.path.abspath(output_md)}")
     print("=" * 70 + "\n")
     return True
@@ -391,15 +351,13 @@ def find_default_pdf():
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Extrae y organiza apuntes en PDF para NotebookLM (Naranja = Muy importante, Morado = Relacionado, Subrayado = Detalle)."
+        description="Extrae y organiza apuntes en PDF para NotebookLM según 4 colores de estudio."
     )
     parser.add_argument("pdf", nargs="?", default=None, help="Ruta al archivo PDF (si se omite, busca en input/)")
     parser.add_argument("-o", "--output", default=None, help="Archivo Markdown de salida (por defecto en output/)")
     parser.add_argument("--start-page", type=int, default=None, help="Página inicial")
     parser.add_argument("--end-page", type=int, default=None, help="Página final")
     parser.add_argument("-c", "--calibrate", action="store_true", help="Inspecciona los colores detectados")
-    parser.add_argument("--orange", default=None, help="Código HEX personalizado para naranja")
-    parser.add_argument("--purple", default=None, help="Código HEX personalizado para morado")
 
     args = parser.parse_args()
 
@@ -431,9 +389,7 @@ def main():
         target_pdf,
         output_file,
         start_page=args.start_page or 1,
-        end_page=args.end_page,
-        custom_orange=args.orange,
-        custom_purple=args.purple
+        end_page=args.end_page
     )
 
 
