@@ -9,10 +9,10 @@ Esquema de 4 colores de resaltado:
      - Encabezado de tema / unidad (## 📌 [TÍTULO] ...)
   2. 🔴 Concepto Importante (#FF9900 - Naranja):
      - Concepto o definición clave (### 🔴 [CONCEPTO IMPORTANTE] ...)
-  3. 🟣 Información Relacionada (#B4A7D6 - Morado claro / Lavanda):
-     - Conceptos o explicaciones asociadas (- 🟣 [Información Relacionada]: ...)
-  4. 🟡 Información Adicional (#FFF2CC - Amarillo claro):
-     - Datos complementarios, ejemplos o notas (  - 🟡 [Información Adicional]: ...)
+  3. 🟠 Información Relacionada (#F9CB9C - Naranja claro / Melocotón):
+     - Conceptos o explicaciones asociadas (- 🟠 [Información Relacionada]: ...)
+  4. 🟣 Información Adicional (#D9D2E9 - Lavanda suave / Morado claro):
+     - Datos complementarios, ejemplos o notas (  - 🟣 [Información Adicional]: ...)
 
 Carpetas por defecto:
   - input/  -> Coloca aquí tus PDFs exportados desde Google Docs.
@@ -53,17 +53,17 @@ STUDY_COLORS = {
         "tag": "🔴 [CONCEPTO IMPORTANTE]",
         "rgb": (255, 153, 0)
     },
-    "#B4A7D6": {
+    "#F9CB9C": {
         "level": 3,
         "name": "Información Relacionada",
-        "tag": "🟣 [Información Relacionada]",
-        "rgb": (180, 167, 214)
+        "tag": "🟠 [Información Relacionada]",
+        "rgb": (249, 203, 156)
     },
-    "#FFF2CC": {
+    "#D9D2E9": {
         "level": 4,
         "name": "Información Adicional",
-        "tag": "🟡 [Información Adicional]",
-        "rgb": (255, 242, 204)
+        "tag": "🟣 [Información Adicional]",
+        "rgb": (217, 210, 233)
     }
 }
 
@@ -288,7 +288,7 @@ def extract_study_notes(pdf_path, output_md, start_page=1, end_page=None):
     lines = [
         f"# Resumen de Apuntes: {os.path.basename(pdf_path)}",
         "> *Documento estructurado por colores para NotebookLM.*",
-        "> *📌 #8E7CC3 = Título | 🔴 #FF9900 = Concepto Importante | 🟣 #B4A7D6 = Información Relacionada | 🟡 #FFF2CC = Información Adicional*",
+        "> *📌 #8E7CC3 = Título | 🔴 #FF9900 = Concepto Importante | 🟠 #F9CB9C = Información Relacionada | 🟣 #D9D2E9 = Información Adicional*",
         "",
         "---",
         ""
@@ -316,10 +316,10 @@ def extract_study_notes(pdf_path, output_md, start_page=1, end_page=None):
             lines.append("")
         elif lvl == 3:
             # Información relacionada
-            lines.append(f"- 🟣 [Información Relacionada]: {txt}")
+            lines.append(f"- 🟠 [Información Relacionada]: {txt}")
         elif lvl == 4:
             # Información adicional o secundaria
-            lines.append(f"  - 🟡 [Información Adicional]: {txt}")
+            lines.append(f"  - 🟣 [Información Adicional]: {txt}")
 
     content = "\n".join(lines)
     with open(output_md, 'w', encoding='utf-8') as f:

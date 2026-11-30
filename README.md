@@ -12,8 +12,8 @@ El sistema utiliza un esquema de **4 colores de resaltado** bien diferenciados:
 | :--- | :--- | :--- | :--- |
 | **Morado medio** | `#8E7CC3` | `## 📌 [TÍTULO]` | Título dentro de la unidad o tema principal |
 | **Naranja** | `#FF9900` | `### 🔴 [CONCEPTO IMPORTANTE]` | Concepto principal o definición clave |
-| **Morado claro / Lavanda** | `#B4A7D6` | `- 🟣 [Información Relacionada]:` | Explicaciones y conceptos vinculados |
-| **Amarillo claro** | `#FFF2CC` | `  - 🟡 [Información Adicional]:` | Ejemplos, detalles y notas complementarias |
+| **Naranja claro / Melocotón** | `#F9CB9C` | `- 🟠 [Información Relacionada]:` | Explicaciones y conceptos vinculados |
+| **Morado claro / Lavanda suave** | `#D9D2E9` | `  - 🟣 [Información Adicional]:` | Ejemplos, detalles y notas complementarias |
 
 > **Nota:** Cualquier texto que no tenga uno de estos cuatro colores de resaltado es descartado automáticamente.
 
@@ -73,25 +73,21 @@ python extraer_apuntes.py input/apuntes.pdf --calibrate
 
 ---
 
-## 🤖 Prompt para NotebookLM
+## 🤖 Prompt para NotebookLM (Síntesis de Alta Densidad)
 
-Una vez generado tu archivo en `output/`, súbelo como fuente a NotebookLM y utiliza el siguiente prompt:
+Una vez generado tu archivo en `output/`, súbelo como fuente a NotebookLM y utiliza el siguiente prompt para obtener un texto integrado, sin relleno y con la mínima cantidad de hojas para estudiar:
 
 ```markdown
-He subido mis apuntes de estudio filtrados y jerarquizados por colores. Utiliza ÚNICAMENTE la información de esta fuente para generar:
+Actúa como un sintetizador de estudio de alta densidad. Tu único objetivo es redactar un resumen ultracompacto que integre EXCLUSIVAMENTE el texto resaltado de la fuente, eliminando cualquier relleno y reduciendo al mínimo la cantidad de texto a estudiar.
 
-1. MAPA CONCEPTUAL Y ESTRUCTURA:
-   - Unidades temáticas: Los "📌 [TÍTULO]".
-   - Conceptos clave: Los "🔴 [CONCEPTO IMPORTANTE]".
-   - Explicaciones y desarrollo: La "🟣 [Información Relacionada]".
-   - Detalles y complementos: La "🟡 [Información Adicional]".
+REGLAS ESTRICTAS:
+1. CERO INFORMACIÓN EXTERNA: No agregues conceptos, ejemplos ni conocimientos que no estén explícitamente en el documento fuente.
+2. CERO RELLENO RETÓRICO: Prohibido usar introducciones ("En esta unidad veremos..."), conclusiones, frases de transición o conectores formales complejos ("cabe señalar", "es importante mencionar", "a continuación").
+3. INTEGRACIÓN DIRECTA: Para cada tema, fusiona el concepto clave con su desarrollo y sus detalles en oraciones cortas, precisas y directas al grano.
 
-2. GUÍA DE ESTUDIO INTENSIVA:
-   - Sintetiza cada tema (📌) estructurando primero los conceptos clave (🔴).
-   - Integra las explicaciones asociadas (🟣) y añade las notas adicionales (🟡) como puntos de repaso o examen.
-
-3. QUIZ DE AUTOEVALUACIÓN (10 preguntas con respuestas justificadas al final):
-   - 5 preguntas sobre conceptos muy importantes (🔴).
-   - 3 preguntas sobre información relacionada (🟣).
-   - 2 preguntas sobre datos adicionales o precisiones (🟡).
+FORMATO DE SALIDA REQUERIDO:
+Por cada "📌 [TÍTULO]":
+- Redacta un bloque o párrafo condensado por cada "🔴 [CONCEPTO IMPORTANTE]".
+- Integra inmediatamente su "🟠 [Información Relacionada]" y sus precisiones "🟣 [Información Adicional]".
+- Usa estilo telegráfico, técnico y directo (sujeto + verbo + dato clave).
 ```
