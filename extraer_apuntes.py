@@ -328,8 +328,8 @@ def extract_study_notes(pdf_path, output_md, start_page=1, end_page=None):
     print("\n✅ Resumen generado exitosamente:")
     print(f"   - 📌 Títulos (Nivel 1):                 {counts[1]}")
     print(f"   - 🔴 Conceptos Importantes (Nivel 2):   {counts[2]}")
-    print(f"   - 🟣 Información Relacionada (Nivel 3): {counts[3]}")
-    print(f"   - 🟡 Información Adicional (Nivel 4):   {counts[4]}")
+    print(f"   - 🟠 Información Relacionada (Nivel 3): {counts[3]}")
+    print(f"   - 🟣 Información Adicional (Nivel 4):   {counts[4]}")
     print(f"   - 📁 Guardado en: {os.path.abspath(output_md)}")
     print("=" * 70 + "\n")
     return True
