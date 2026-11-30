@@ -4,27 +4,30 @@
 ================================================================================
 Extractor y Jerarquizador de Apuntes para NotebookLM
 ================================================================================
-Esquema de 4 colores de resaltado:
-  1. 📌 Título (#8E7CC3 - Morado medio):
-     - Encabezado de tema / unidad (## 📌 [TÍTULO] ...)
-  2. 🔴 Concepto Importante (#FF9900 - Naranja):
-     - Concepto o definición clave (### 🔴 [CONCEPTO IMPORTANTE] ...)
-  3. 🟠 Información Relacionada (#F9CB9C - Naranja claro / Melocotón):
-     - Conceptos o explicaciones asociadas (- 🟠 [Información Relacionada]: ...)
-  4. 🟣 Información Adicional (#D9D2E9 - Lavanda suave / Morado claro):
-     - Datos complementarios, ejemplos o notas (  - 🟣 [Información Adicional]: ...)
+Clasificación visual por 5 colores de resaltado:
 
-Carpetas por defecto:
-  - input/  -> Coloca aquí tus PDFs exportados desde Google Docs.
-  - output/ -> Aquí se generarán los resúmenes en Markdown para NotebookLM.
+  1. 📌 Título (#8E7CC3):
+     Título dentro de la unidad o tema principal (## 📌 [TÍTULO] <texto>).
+  2. 🏷️ Subtítulo (#FFE599):
+     Subtítulo temático o división intermedia (### 🏷️ [SUBTÍTULO] <texto>).
+  3. 🔴 Concepto Importante (#FF9900):
+     Concepto clave y definición esencial (#### 🔴 [CONCEPTO IMPORTANTE] <texto>).
+  4. 🟠 Información Relacionada (#F9CB9C):
+     Explicaciones y conceptos vinculados (- 🟠 [Información Relacionada]: <texto>).
+  5. 🟣 Información Adicional (#D9D2E9):
+     Ejemplos, detalles y notas complementarias (  - 🟣 [Información Adicional]: <texto>).
+
+Carpetas de trabajo:
+  - input/  -> Coloca aquí los archivos PDF exportados de Google Docs.
+  - output/ -> Aquí se generarán los archivos Markdown estructurados para NotebookLM.
 ================================================================================
 """
 
 import os
 import sys
 import re
-import argparse
 import math
+import argparse
 
 try:
     import pymupdf  # PyMuPDF
@@ -34,12 +37,12 @@ except ImportError:
     sys.exit(1)
 
 
-# Directorios base
+# Directorios base del proyecto
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 INPUT_DIR = os.path.join(BASE_DIR, "input")
 OUTPUT_DIR = os.path.join(BASE_DIR, "output")
 
-# Configuración de los 4 colores de estudio (HEX -> Definición)
+# Configuración de los 5 colores de estudio (HEX -> Definición)
 STUDY_COLORS = {
     "#8E7CC3": {
         "level": 1,
@@ -47,20 +50,26 @@ STUDY_COLORS = {
         "tag": "📌 [TÍTULO]",
         "rgb": (142, 124, 195)
     },
-    "#FF9900": {
+    "#FFE599": {
         "level": 2,
+        "name": "Subtítulo",
+        "tag": "🏷️ [SUBTÍTULO]",
+        "rgb": (255, 229, 153)
+    },
+    "#FF9900": {
+        "level": 3,
         "name": "Concepto Importante",
         "tag": "🔴 [CONCEPTO IMPORTANTE]",
         "rgb": (255, 153, 0)
     },
     "#F9CB9C": {
-        "level": 3,
+        "level": 4,
         "name": "Información Relacionada",
         "tag": "🟠 [Información Relacionada]",
         "rgb": (249, 203, 156)
     },
     "#D9D2E9": {
-        "level": 4,
+        "level": 5,
         "name": "Información Adicional",
         "tag": "🟣 [Información Adicional]",
         "rgb": (217, 210, 233)
@@ -81,7 +90,7 @@ def color_distance(rgb1, rgb2):
 
 def classify_color(rgb, tolerance=18.0):
     """
-    Clasifica un color RGB (0.0 - 1.0) comparándolo con los 4 colores de estudio.
+    Clasifica un color RGB (0.0 - 1.0) comparándolo con los colores de estudio.
     Retorna la configuración del color si coincide (directo o por tolerancia), o None.
     """
     hex_str = rgb_to_hex(rgb).upper()
@@ -127,10 +136,9 @@ def get_page_markings(page):
         for q in quads:
             highlights.append({'rect': q, 'color': color, 'source': 'annot'})
 
-    # 2. Dibujos vectoriales directos de Google Docs (rectángulos con fondo de color)
+    # 2. Dibujos vectoriales directos de Google Docs (rectángulos con relleno de color)
     for d in page.get_drawings():
         rect = pymupdf.Rect(d['rect'])
-        # Filtrar fondos completos de página o bordes
         if rect.width > page.rect.width * 0.9 and rect.height > page.rect.height * 0.9:
             continue
 
@@ -146,7 +154,7 @@ def get_page_markings(page):
 
 
 def calibrate_document(pdf_path, start_page=1, end_page=None):
-    """Inspecciona y muestra en consola los colores de resaltado detectados."""
+    """Inspecciona y muestra en consola los colores detectados en el PDF."""
     if not os.path.exists(pdf_path):
         print(f"\n❌ Error: No se encontró el archivo '{pdf_path}'")
         return
@@ -156,44 +164,49 @@ def calibrate_document(pdf_path, start_page=1, end_page=None):
     start_idx = max(0, start_page - 1)
     end_idx = min(total_pages, end_page) if end_page else total_pages
 
-    print("\n" + "=" * 80)
+    print("\n" + "=" * 78)
     print(f"🔍 CALIBRACIÓN DE COLORES: '{os.path.basename(pdf_path)}'")
     print(f"   Páginas analizadas: {start_idx + 1} a {end_idx} (Total: {total_pages})")
-    print("=" * 80)
+    print("=" * 78)
 
     stats = {}
-
     for pno in range(start_idx, end_idx):
         page = doc[pno]
-        hl_list = get_page_markings(page)
-
-        for h in hl_list:
+        for h in get_page_markings(page):
             rgb = h['color']
             hex_c = rgb_to_hex(rgb)
             rgb255 = tuple(int(round(c * 255)) for c in rgb[:3])
-            key = (h['source'], hex_c, rgb255)
+            key = (hex_c, rgb255)
             stats[key] = stats.get(key, 0) + 1
 
-    print("\n{:<10} {:<10} {:<18} {:<12} {:<30}".format(
-        "Origen", "HEX", "RGB (0-255)", "Ocurrencias", "Clasificación"
+    if not stats:
+        print("\n⚠️ No se encontraron colores de resaltado en el rango seleccionado.\n")
+        return
+
+    print("\n{:<10} {:<18} {:<12} {:<32}".format(
+        "HEX", "RGB (0-255)", "Ocurrencias", "Clasificación"
     ))
-    print("-" * 80)
+    print("-" * 75)
 
-    for (src, hex_c, rgb255), count in sorted(stats.items(), key=lambda x: -x[1]):
+    for (hex_c, rgb255), count in sorted(stats.items(), key=lambda x: -x[1]):
         rgb_float = tuple(c / 255.0 for c in rgb255)
-        conf = classify_color(rgb_float)
-        if conf:
-            clasif = f"{conf['tag']} (Nivel {conf['level']})"
+        matched_conf = classify_color(rgb_float)
+        if matched_conf:
+            desc = f"{matched_conf['tag']} ({matched_conf['name']})"
         else:
-            clasif = "Ignorado (no configurado)"
+            desc = "❌ Descartado (otro color)"
 
-        print("{:<10} {:<10} {:<18} {:<12} {:<30}".format(src, hex_c, str(rgb255), count, clasif))
+        print("{:<10} {:<18} {:<12} {:<32}".format(hex_c, str(rgb255), count, desc))
 
-    print("-" * 80 + "\n")
+    print("-" * 75)
+    print("\n🎯 Colores objetivo configurados:")
+    for target_hex, conf in STUDY_COLORS.items():
+        print(f"   - {conf['tag']:<35} ({conf['name']}): {target_hex}")
+    print()
 
 
 def extract_study_notes(pdf_path, output_md, start_page=1, end_page=None):
-    """Procesa el PDF y escribe el resumen estructurado en Markdown según los 4 colores."""
+    """Procesa el PDF y escribe el resumen jerarquizado en Markdown."""
     if not os.path.exists(pdf_path):
         print(f"\n❌ No se encontró el archivo: '{pdf_path}'")
         return False
@@ -223,13 +236,13 @@ def extract_study_notes(pdf_path, output_md, start_page=1, end_page=None):
         page_classified_words = []
 
         for w in words:
+            # w: (x0, y0, x1, y1, word_text, block_no, line_no, word_no)
             w_rect = pymupdf.Rect(w[0], w[1], w[2], w[3])
             center = pymupdf.Point((w[0] + w[2]) / 2.0, (w[1] + w[3]) / 2.0)
             w_text = w[4].strip()
             if not w_text:
                 continue
 
-            # Buscar si la palabra se encuentra dentro de un resaltado
             matched_color = None
             for h in highlights:
                 if h['rect'].contains(center) or (not (w_rect & h['rect']).is_empty and (w_rect & h['rect']).width > w_rect.width * 0.35):
@@ -288,13 +301,13 @@ def extract_study_notes(pdf_path, output_md, start_page=1, end_page=None):
     lines = [
         f"# Resumen de Apuntes: {os.path.basename(pdf_path)}",
         "> *Documento estructurado por colores para NotebookLM.*",
-        "> *📌 #8E7CC3 = Título | 🔴 #FF9900 = Concepto Importante | 🟠 #F9CB9C = Información Relacionada | 🟣 #D9D2E9 = Información Adicional*",
+        "> *📌 #8E7CC3 = Título | 🏷️ #FFE599 = Subtítulo | 🔴 #FF9900 = Concepto Importante | 🟠 #F9CB9C = Información Relacionada | 🟣 #D9D2E9 = Información Adicional*",
         "",
         "---",
         ""
     ]
 
-    counts = {1: 0, 2: 0, 3: 0, 4: 0}
+    counts = {1: 0, 2: 0, 3: 0, 4: 0, 5: 0}
 
     for it in cleaned_items:
         lvl = it['level']
@@ -310,14 +323,19 @@ def extract_study_notes(pdf_path, output_md, start_page=1, end_page=None):
             lines.append(f"## 📌 [TÍTULO] {txt}")
             lines.append("")
         elif lvl == 2:
-            # Concepto importante
+            # Subtítulo temático
             lines.append("")
-            lines.append(f"### 🔴 [CONCEPTO IMPORTANTE] {txt}")
+            lines.append(f"### 🏷️ [SUBTÍTULO] {txt}")
             lines.append("")
         elif lvl == 3:
+            # Concepto importante
+            lines.append("")
+            lines.append(f"#### 🔴 [CONCEPTO IMPORTANTE] {txt}")
+            lines.append("")
+        elif lvl == 4:
             # Información relacionada
             lines.append(f"- 🟠 [Información Relacionada]: {txt}")
-        elif lvl == 4:
+        elif lvl == 5:
             # Información adicional o secundaria
             lines.append(f"  - 🟣 [Información Adicional]: {txt}")
 
@@ -327,9 +345,10 @@ def extract_study_notes(pdf_path, output_md, start_page=1, end_page=None):
 
     print("\n✅ Resumen generado exitosamente:")
     print(f"   - 📌 Títulos (Nivel 1):                 {counts[1]}")
-    print(f"   - 🔴 Conceptos Importantes (Nivel 2):   {counts[2]}")
-    print(f"   - 🟠 Información Relacionada (Nivel 3): {counts[3]}")
-    print(f"   - 🟣 Información Adicional (Nivel 4):   {counts[4]}")
+    print(f"   - 🏷️ Subtítulos (Nivel 2):              {counts[2]}")
+    print(f"   - 🔴 Conceptos Importantes (Nivel 3):   {counts[3]}")
+    print(f"   - 🟠 Información Relacionada (Nivel 4): {counts[4]}")
+    print(f"   - 🟣 Información Adicional (Nivel 5):   {counts[5]}")
     print(f"   - 📁 Guardado en: {os.path.abspath(output_md)}")
     print("=" * 70 + "\n")
     return True
@@ -351,7 +370,7 @@ def find_default_pdf():
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Extrae y organiza apuntes en PDF para NotebookLM según 4 colores de estudio."
+        description="Extrae y organiza apuntes en PDF para NotebookLM según 5 colores de estudio."
     )
     parser.add_argument("pdf", nargs="?", default=None, help="Ruta al archivo PDF (si se omite, busca en input/)")
     parser.add_argument("-o", "--output", default=None, help="Archivo Markdown de salida (por defecto en output/)")
@@ -366,19 +385,19 @@ def main():
         target_pdf = find_default_pdf()
 
     if not target_pdf or not os.path.exists(target_pdf):
-        print("\n❌ No se especificó ningún archivo PDF o no se encontró en la carpeta 'input/'.")
+        print("\n❌ No se especificó ningún archivo PDF o no se encontró en 'input/'.")
         print("💡 Opciones:")
-        print("   1. Coloca tu archivo en la carpeta 'input/' y vuelve a ejecutar:")
+        print("   1. Coloca tu PDF en la carpeta 'input/' y ejecuta:")
         print("      python extraer_apuntes.py")
-        print("   2. O pásalo directamente como argumento:")
-        print("      python extraer_apuntes.py ruta/a/tu_archivo.pdf\n")
+        print("   2. O especifica la ruta:")
+        print("      python extraer_apuntes.py \"ruta/a/tu_archivo.pdf\"\n")
         sys.exit(1)
 
     if args.calibrate:
         calibrate_document(target_pdf, start_page=args.start_page or 1, end_page=args.end_page)
         return
 
-    # Determinar nombre del archivo de salida
+    # Ruta de salida por defecto en output/
     if args.output:
         output_file = args.output
     else:

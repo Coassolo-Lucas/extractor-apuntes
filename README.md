@@ -6,16 +6,17 @@ Herramienta en Python para extraer, limpiar y jerarquizar notas de estudio a par
 
 ## 🎨 Código de Colores y Jerarquía de Estudio
 
-El sistema utiliza un esquema de **4 colores de resaltado** bien diferenciados:
+El sistema utiliza un esquema de **5 colores de resaltado** bien diferenciados:
 
 | Color en Google Docs | Código HEX | Nivel en Markdown | Significado / Uso |
 | :--- | :--- | :--- | :--- |
 | **Morado medio** | `#8E7CC3` | `## 📌 [TÍTULO]` | Título dentro de la unidad o tema principal |
-| **Naranja** | `#FF9900` | `### 🔴 [CONCEPTO IMPORTANTE]` | Concepto principal o definición clave |
+| **Amarillo claro** | `#FFE599` | `### 🏷️ [SUBTÍTULO]` | Subtítulo temático o división intermedia |
+| **Naranja** | `#FF9900` | `#### 🔴 [CONCEPTO IMPORTANTE]` | Concepto principal o definición clave |
 | **Naranja claro / Melocotón** | `#F9CB9C` | `- 🟠 [Información Relacionada]:` | Explicaciones y conceptos vinculados |
 | **Morado claro / Lavanda suave** | `#D9D2E9` | `  - 🟣 [Información Adicional]:` | Ejemplos, detalles y notas complementarias |
 
-> **Nota:** Cualquier texto que no tenga uno de estos cuatro colores de resaltado es descartado automáticamente.
+> **Nota:** Cualquier texto que no tenga uno de estos cinco colores de resaltado es descartado automáticamente.
 
 ---
 
@@ -87,6 +88,7 @@ REGLAS ESTRICTAS:
 
 FORMATO DE SALIDA REQUERIDO:
 Por cada "📌 [TÍTULO]":
+- Agrupa las secciones correspondientes bajo sus "🏷️ [SUBTÍTULO]".
 - Redacta un bloque o párrafo condensado por cada "🔴 [CONCEPTO IMPORTANTE]".
 - Integra inmediatamente su "🟠 [Información Relacionada]" y sus precisiones "🟣 [Información Adicional]".
 - Usa estilo telegráfico, técnico y directo (sujeto + verbo + dato clave).
